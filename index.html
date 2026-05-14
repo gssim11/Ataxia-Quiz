@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>소뇌실조 퀴즈 - 안산대학교 물리치료학과</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React & ReactDOM (Core) -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel (for JSX compilation in browser) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* Pretendard 폰트 로드 및 기본 스타일 */
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/variable/pretendardvariable.css');
+    
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #f8fafc;
+    }
+    
+    .quiz-app-container { font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; }
+    .option-btn { transition: all 0.2s ease-in-out; }
+    .option-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+    .fade-in { animation: fadeIn 0.3s ease-in-out forwards; }
+    
+    @keyframes fadeIn { 
+      from { opacity: 0; transform: translateY(10px); } 
+      to { opacity: 1; transform: translateY(0); } 
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect } = React;
+
+    // --- SVG 아이콘 내장 (Lucide-react 대체, 로딩 안정성 최적화) ---
+    const IconPaths = {
+      Brain: <React.Fragment><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.002 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></React.Fragment>,
+      Lightbulb: <React.Fragment><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.9 1.2 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></React.Fragment>,
+      Key: <React.Fragment><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></React.Fragment>,
+      ArrowRight: <React.Fragment><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></React.Fragment>,
+      Award: <React.Fragment><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></React.Fragment>,
+      RefreshCw: <React.Fragment><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></React.Fragment>,
+      Check: <React.Fragment><polyline points="20 6 9 17 4 12"/></React.Fragment>,
+      X: <React.Fragment><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></React.Fragment>,
+      CheckCircle2: <React.Fragment><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></React.Fragment>,
+      AlertTriangle: <React.Fragment><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></React.Fragment>
+    };
+
+    const createIcon = (name) => ({ size = 24, className = '', strokeWidth = 2, color = 'currentColor', fill = 'none' }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={`lucide lucide-${name.toLowerCase()} ${className}`}>
+        {IconPaths[name]}
+      </svg>
+    );
+
+    const Brain = createIcon('Brain');
+    const Lightbulb = createIcon('Lightbulb');
+    const Key = createIcon('Key');
+    const ArrowRight = createIcon('ArrowRight');
+    const Award = createIcon('Award');
+    const RefreshCw = createIcon('RefreshCw');
+    const Check = createIcon('Check');
+    const X = createIcon('X');
+    const CheckCircle2 = createIcon('CheckCircle2');
+    const AlertTriangle = createIcon('AlertTriangle');
+
+    // --- 소뇌실조 임상 추론 퀴즈 데이터 ---
+    const quizData = [
+      {
+        "question": "소뇌의 구조적 분류와 주요 기능의 연결로 옳지 않은 것은?",
+        "answerOptions": [
+          {
+            "text": "원시소뇌(타래결절엽) — 평형, 안구운동, 안뜰반사",
+            "rationale": "옳은 설명입니다. 원시소뇌(안뜰소뇌)는 평형과 안구운동을 조절합니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "옛소뇌(벌레, 벌레주위) — 자세, 보행, 체간 및 근위부 사지 운동 조절",
+            "rationale": "옳은 설명입니다. 옛소뇌(척수소뇌)는 체간과 근위부 자세 및 보행을 조절합니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "새소뇌(가쪽반구) — 원위부 사지의 정밀 수의운동, 운동 계획 및 타이밍",
+            "rationale": "옳은 설명입니다. 새소뇌(대뇌소뇌)는 수의운동의 정밀한 계획 및 협응을 담당합니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "안뜰소뇌 — 손가락의 정밀 잡기 운동 조절",
+            "rationale": "정답입니다! 손가락의 정밀 잡기는 새소뇌(대뇌소뇌, 가쪽반구)의 기능입니다. 안뜰소뇌(=원시소뇌)는 평형과 안구운동을 담당합니다.",
+            "isCorrect": true
+          },
+          {
+            "text": "척수소뇌 — 근긴장도 조절 및 자세 유지",
+            "rationale": "옳은 설명입니다. 척수소뇌는 자세 유지와 근긴장도 조절의 핵심 역할을 합니다.",
+            "isCorrect": false
+          }
+        ],
+        "hint": "손가락의 정밀한 잡기(Grasp) 기능이 계통발생학적으로 가장 나중에 발달한 소뇌 영역의 역할이라는 점을 기억해 보세요."
+      },
+      {
+        "question": "소뇌 손상으로 인한 근긴장저하(Hypotonia) 발생 기전으로 가장 옳은 것은?",
+        "answerOptions": [
+          {
+            "text": "소뇌 심부핵 출력 증가 → 알파 운동뉴런 과흥분 → 근방추 민감 → 신장반사 항진",
+            "rationale": "오답입니다. 이는 근긴장도가 오히려 증가(항진)하는 기전입니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "소뇌 손상 → 소뇌 심부핵 출력 감소 → 감마 운동뉴런 활성 저하 → 근방추 둔감 → 신장반사 약화",
+            "rationale": "정답입니다! 소뇌가 손상되면 심부핵(치아핵 등)의 출력이 감소하고, 이로 인해 감마 운동뉴런의 활성이 저하되어 근방추가 둔감해짐으로써 신장반사가 약화되어 저긴장증이 발생합니다.",
+            "isCorrect": true
+          },
+          {
+            "text": "도파민 부족 → 줄무늬체 CINs 과활성 → 아세틸콜린 과잉 → 근긴장 저하",
+            "rationale": "오답입니다. 이는 파킨슨병에서 강직(근긴장 증가)이 발생하는 기전입니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "GPi 과잉 억제 → PPN 기능 저하 → 그물척수로 약화 → 동시수축",
+            "rationale": "오답입니다. 이는 바닥핵 질환 등에서 나타나는 기전의 일부이며 소뇌의 근긴장저하 기전이 아닙니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "소뇌 피드포워드 손상 → 장긴반사 항진 → 근긴장 증가",
+            "rationale": "오답입니다. 소뇌 손상은 근방추 둔감화를 통한 신장반사 약화로 근긴장 '저하'를 유발합니다.",
+            "isCorrect": false
+          }
+        ],
+        "hint": "소뇌의 출력이 줄어들면 근방추(Muscle spindle)의 민감도를 조절하는 '어떤' 운동뉴런의 기능이 떨어지는지 생각해보세요."
+      },
+      {
+        "question": "다음 임상 양상 중 새소뇌(대뇌소뇌, Neocerebellum) 손상과 가장 관련 깊은 것은?",
+        "answerOptions": [
+          {
+            "text": "눈을 떴을 때와 감았을 때 모두 자세가 흔들리는 평형 장애",
+            "rationale": "오답입니다. 이는 주로 원시소뇌(안뜰소뇌) 손상과 관련된 양상입니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "보폭이 넓고 비틀거리는 술 취한 듯한 실조성 보행",
+            "rationale": "오답입니다. 체간 동요와 실조성 보행은 옛소뇌(척수소뇌) 손상 시 특징적으로 나타납니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "목표물에 접근할수록 떨림이 심해지는 활동떨림(Intention tremor)과 측정과대증(Hypermetria)",
+            "rationale": "정답입니다! 새소뇌 손상은 수의운동의 정확성과 타이밍 조절에 장애를 일으켜 측정과대증, 활동떨림, 작용근-대항근 타이밍 실패 등을 유발합니다.",
+            "isCorrect": true
+          },
+          {
+            "text": "머리와 체간의 동요 및 자세 불안정",
+            "rationale": "오답입니다. 머리와 체간(Trunk)의 안정성은 주로 옛소뇌(척수소뇌)가 조절합니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "안진(Nystagmus)과 현훈(Vertigo)",
+            "rationale": "오답입니다. 눈떨림(안진)과 어지럼증은 원시소뇌(안뜰소뇌)의 손상 시 발생하는 대표적 징후입니다.",
+            "isCorrect": false
+          }
+        ],
+        "hint": "사지 먼쪽(Distal)의 정밀한 조절과 타이밍의 실패로 인해 손끝이 목표물을 빗나가거나 떨리는 현상을 찾아보세요."
+      },
+      {
+        "question": "롬버그 검사(Romberg's Test)의 해석으로 옳은 것은?",
+        "answerOptions": [
+          {
+            "text": "눈을 떴을 때만 흔들리면 소뇌성 실조이다.",
+            "rationale": "오답입니다. 소뇌성 실조는 눈을 뜰 때나 감을 때 모두 자세 제어에 어려움을 겪습니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "눈을 감았을 때만 흔들림이 심해지면 감각성 실조를 의심한다.",
+            "rationale": "정답입니다! 롬버그 검사에서 눈을 감았을 때(시각적 보상이 차단되었을 때) 흔들림이 심해지면, 위치 감각 정보가 전달되지 않는 감각성 실조를 의심합니다.",
+            "isCorrect": true
+          },
+          {
+            "text": "눈을 떴을 때와 감았을 때 모두 흔들림이 없으면 소뇌성 실조이다.",
+            "rationale": "오답입니다. 흔들림이 없다면 정상적인 자세 제어가 이루어지고 있는 것입니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "눈을 감았을 때 안정되고 눈을 떴을 때만 흔들리면 감각성 실조이다.",
+            "rationale": "오답입니다. 감각성 실조는 시각에 의존하므로 눈을 감을 때 흔들림이 극대화됩니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "이 검사는 새소뇌 손상의 진단에만 사용된다.",
+            "rationale": "오답입니다. 롬버그 검사는 고유수용성 감각 결손(감각성 실조)과 소뇌성 실조를 감별하는 데 전반적으로 쓰이는 자세 검사입니다.",
+            "isCorrect": false
+          }
+        ],
+        "hint": "시각적 정보(눈을 뜨는 것)가 균형 유지에 얼마나 결정적인 보상 역할을 하는지에 따라 감각성 실조와 소뇌성 실조를 감별합니다."
+      },
+      {
+        "question": "소뇌실조 환자에게 적용하는 운동치료에 대한 설명으로 옳지 않은 것은?",
+        "answerOptions": [
+          {
+            "text": "몸쪽 안정성(proximal stability)을 먼저 증진시킨 후 먼쪽 움직임으로 진행한다.",
+            "rationale": "옳은 설명입니다. 소뇌실조 재활의 핵심은 중심부 안정성을 먼저 확보하는 것입니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "체중지지 압박, 교대적 두드리기 등으로 자세 안정성과 균형을 증진시킨다.",
+            "rationale": "옳은 설명입니다. 관절 압박 등의 고유수용성 자극은 안정성을 높이는 데 효과적입니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "프렌켈 운동은 본래 감각실조(특히 척수매독)를 위해 고안된 운동으로, 소뇌실조에서는 활동떨림이나 측정장애를 오히려 악화시킬 수 있다.",
+            "rationale": "옳은 설명입니다. 시각적 추적을 강제하는 프렌켈 운동은 소뇌실조 환자의 활동떨림을 가중시킬 우려가 있습니다.",
+            "isCorrect": false
+          },
+          {
+            "text": "프렌켈 운동은 소뇌실조 환자에게 절대적 금기이므로 어떤 경우에도 적용해서는 안 된다.",
+            "rationale": "가장 옳지 않은 설명입니다. 정답입니다! 프렌켈 운동은 소뇌실조의 '절대적 금기'가 아닙니다. 단지 감각실조에 더 적합하며 소뇌실조에서는 신중히 적용해야 하는 보조적 방법일 뿐 적용 자체가 절대적 금기는 아닙니다.",
+            "isCorrect": true
+          },
+          {
+            "text": "현대적으로는 집중적 협응훈련, 균형훈련, 과제지향훈련이 더 적절한 접근으로 권장된다.",
+            "rationale": "옳은 설명입니다. 현대 임상 지침에서는 과제지향 훈련과 체간 중심의 협응 훈련을 더 우선적으로 권고합니다.",
+            "isCorrect": false
+          }
+        ],
+        "hint": "임상에서 특정 치료법이 가장 '우선적인' 선택은 아닐 수 있지만, 상황에 따라 제한적으로 사용될 여지가 있으므로 '절대적 금기'라는 표현은 주의해야 합니다."
+      }
+    ];
+
+    function QuizApp() {
+      const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+      const [score, setScore] = useState(0);
+      const [isAnswered, setIsAnswered] = useState(false);
+      const [showHint, setShowHint] = useState(false);
+      const [isFinished, setIsFinished] = useState(false);
+      const [selectedOption, setSelectedOption] = useState(null);
+
+      // MathJax-like variable formatting (if needed)
+      const formatText = (text) => {
+        if (!text) return "";
+        return text.replace(/\$([^\$]+)\$/g, (match, p1) => {
+          let formatted = p1.replace('\\beta', 'β').replace('\\delta', 'δ');
+          return formatted;
+        });
+      };
+
+      // Shuffle options for the current question
+      const shuffledOptions = useMemo(() => {
+        const currentQ = quizData[currentQuestionIndex];
+        if (!currentQ) return [];
+        
+        const options = [...currentQ.answerOptions];
+        for (let i = options.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [options[i], options[j]] = [options[j], options[i]];
+        }
+        return options;
+      }, [currentQuestionIndex]);
+
+      // Handle option click
+      const handleOptionSelect = (option) => {
+        if (isAnswered) return;
+        
+        setIsAnswered(true);
+        setSelectedOption(option);
+        setShowHint(false); // Hide hint when answered
+        
+        if (option.isCorrect) {
+          setScore(prev => prev + 1);
+        }
+      };
+
+      const nextQuestion = () => {
+        if (currentQuestionIndex < quizData.length - 1) {
+          setCurrentQuestionIndex(prev => prev + 1);
+          setIsAnswered(false);
+          setSelectedOption(null);
+          setShowHint(false);
+        } else {
+          setIsFinished(true);
+        }
+      };
+
+      const restartQuiz = () => {
+        setCurrentQuestionIndex(0);
+        setScore(0);
+        setIsAnswered(false);
+        setIsFinished(false);
+        setSelectedOption(null);
+        setShowHint(false);
+      };
+
+      if (isFinished) {
+        return (
+          <div className="quiz-app-container text-slate-800 antialiased min-h-screen flex flex-col bg-slate-50">
+            <header className="bg-blue-900 text-white shadow-md py-6 px-4">
+              <div className="max-w-3xl mx-auto flex items-center gap-4">
+                <Brain className="w-10 h-10 text-blue-300" strokeWidth={2} />
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight">소뇌실조 퀴즈</h1>
+                  <p className="text-blue-200 text-sm mt-1">안산대학교 물리치료학과 심경섭 교수</p>
+                </div>
+              </div>
+            </header>
+
+            <main className="flex-grow flex items-center justify-center p-4 sm:p-6">
+              <div className="max-w-2xl w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-8 text-center fade-in">
+                <div className="w-24 h-24 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <Award size={48} strokeWidth={2} />
+                </div>
+                <h2 className="text-3xl font-bold text-slate-900 mb-2">학습 완료!</h2>
+                <p className="text-slate-600 mb-8">모든 퀴즈를 성공적으로 마쳤습니다.</p>
+                
+                <div className="bg-slate-50 rounded-xl p-6 mb-8 border border-slate-100 inline-block min-w-[250px]">
+                  <div className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-1">최종 점수</div>
+                  <div className="text-5xl font-black text-blue-600">
+                    {score}<span className="text-2xl text-slate-400 font-medium"> / {quizData.length}</span>
+                  </div>
+                </div>
+
+                <div>
+                  <button 
+                    onClick={restartQuiz}
+                    className="bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-8 rounded-xl shadow-md transition-colors inline-flex items-center gap-2"
+                  >
+                    <RefreshCw size={18} strokeWidth={2.5} /> 퀴즈 다시 풀기
+                  </button>
+                </div>
+              </div>
+            </main>
+            
+            <footer className="bg-slate-900 py-6 text-center">
+              <p className="text-slate-400 text-sm">© Ansan University, Dept. of Physical Therapy. Prof. Sim Gyeongseop.</p>
+            </footer>
+          </div>
+        );
+      }
+
+      const currentQ = quizData[currentQuestionIndex];
+      const progress = (currentQuestionIndex / quizData.length) * 100;
+
+      return (
+        <div className="quiz-app-container text-slate-800 antialiased min-h-screen flex flex-col bg-slate-50">
+          {/* Header */}
+          <header className="bg-blue-900 text-white shadow-md py-6 px-4 shrink-0">
+            <div className="max-w-3xl mx-auto flex items-center gap-4">
+              <Brain className="w-10 h-10 text-blue-300" strokeWidth={2} />
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight">소뇌실조 퀴즈</h1>
+                <p className="text-blue-200 text-sm mt-1">안산대학교 물리치료학과 심경섭 교수</p>
+              </div>
+            </div>
+          </header>
+
+          {/* Main Content */}
+          <main className="flex-grow flex items-center justify-center p-4 sm:p-6">
+            <div className="max-w-3xl w-full bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden fade-in">
+              
+              {/* Progress Bar */}
+              <div className="w-full bg-slate-100 h-2">
+                <div 
+                  className="bg-blue-600 h-2 transition-all duration-300" 
+                  style={{ width: `${progress}%` }}
+                ></div>
+              </div>
+
+              <div className="p-6 sm:p-8">
+                {/* Question Section */}
+                <div className="mb-6">
+                  <div className="flex justify-between items-end mb-4">
+                    <span className="text-sm font-bold text-blue-600 uppercase tracking-wider bg-blue-50 px-3 py-1 rounded-full">
+                      Question {currentQuestionIndex + 1} / {quizData.length}
+                    </span>
+                    
+                    {currentQ.hint && !isAnswered && (
+                      <button 
+                        onClick={() => setShowHint(!showHint)}
+                        className="text-amber-500 hover:text-amber-600 text-sm font-medium transition-colors flex items-center gap-1.5"
+                      >
+                        <Lightbulb size={16} /> 힌트 보기
+                      </button>
+                    )}
+                  </div>
+                  
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+                    {formatText(currentQ.question)}
+                  </h2>
+                  
+                  {/* Hint Box */}
+                  {showHint && !isAnswered && (
+                    <div className="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm fade-in">
+                      <strong className="flex items-center gap-1.5 mb-1">
+                        <Key size={16} /> 임상 힌트:
+                      </strong>
+                      <span className="leading-relaxed">{currentQ.hint}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Options */}
+                <div className="space-y-3">
+                  {shuffledOptions.map((opt, idx) => {
+                    const isSelected = selectedOption === opt;
+                    
+                    // Determine styling based on state
+                    let btnStyle = "option-btn w-full text-left p-4 rounded-xl border-2 bg-white text-slate-700 font-medium font-sans flex items-start ";
+                    let iconStyle = "inline-flex w-6 h-6 rounded-full bg-slate-100 text-slate-500 items-center justify-center text-sm mr-3 font-bold shrink-0 mt-0.5 ";
+                    let iconContent = String.fromCharCode(65 + idx);
+
+                    if (!isAnswered) {
+                      btnStyle += "border-slate-200 hover:border-blue-300 hover:bg-blue-50 cursor-pointer";
+                    } else {
+                      btnStyle += "cursor-default ";
+                      if (opt.isCorrect) {
+                        btnStyle += "bg-green-50 border-green-500 text-green-800 !bg-[#dcfce7] !border-[#22c55e] !text-[#166534]"; 
+                        iconStyle = "inline-flex w-6 h-6 rounded-full bg-green-200 text-green-700 items-center justify-center text-sm mr-3 font-bold shrink-0 mt-0.5";
+                        iconContent = <Check size={14} strokeWidth={3} />;
+                      } else if (isSelected && !opt.isCorrect) {
+                        btnStyle += "bg-red-50 border-red-500 text-red-800 !bg-[#fee2e2] !border-[#ef4444] !text-[#991b1b]"; 
+                        iconStyle = "inline-flex w-6 h-6 rounded-full bg-red-200 text-red-700 items-center justify-center text-sm mr-3 font-bold shrink-0 mt-0.5";
+                        iconContent = <X size={14} strokeWidth={3} />;
+                      } else {
+                        btnStyle += "border-slate-200 text-slate-400 opacity-50";
+                      }
+                    }
+
+                    return (
+                      <button
+                        key={idx}
+                        disabled={isAnswered}
+                        onClick={() => handleOptionSelect(opt)}
+                        className={btnStyle}
+                      >
+                        <span className={iconStyle}>
+                          {iconContent}
+                        </span>
+                        <span className="leading-relaxed flex-1">{formatText(opt.text)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Rationale Section */}
+                {isAnswered && selectedOption && (
+                  <div className={`mt-6 p-5 rounded-xl border fade-in ${
+                    selectedOption.isCorrect ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'
+                  }`}>
+                    <h3 className={`font-bold text-lg mb-2 flex items-center gap-2 ${
+                      selectedOption.isCorrect ? 'text-green-800' : 'text-red-800'
+                    }`}>
+                      {selectedOption.isCorrect ? (
+                        <><CheckCircle2 size={22} className="text-green-600" /> 정답입니다!</>
+                      ) : (
+                        <><AlertTriangle size={22} className="text-red-600" /> 오답입니다.</>
+                      )}
+                    </h3>
+                    <p className="text-slate-700 leading-relaxed">
+                      {formatText(selectedOption.rationale)}
+                    </p>
+                  </div>
+                )}
+
+                {/* Controls */}
+                {isAnswered && (
+                  <div className="mt-8 flex justify-end fade-in">
+                    <button 
+                      onClick={nextQuestion}
+                      className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-colors flex items-center gap-2"
+                    >
+                      {currentQuestionIndex === quizData.length - 1 ? '결과 보기' : '다음 문제'}
+                      {currentQuestionIndex === quizData.length - 1 ? <Award size={18} /> : <ArrowRight size={18} />}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </main>
+
+          <footer className="bg-slate-900 py-6 text-center shrink-0">
+            <p className="text-slate-400 text-sm">© Ansan University, Dept. of Physical Therapy. Prof. Sim Gyeongseop.</p>
+          </footer>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<QuizApp />);
+  </script>
+</body>
+</html>
